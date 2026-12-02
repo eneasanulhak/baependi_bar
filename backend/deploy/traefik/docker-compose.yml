@@ -1,0 +1,38 @@
+# Rota do Traefik (container que ocupa :80/:443 neste servidor) para o nginx do host.
+# O Traefik só lê rotas de containers Docker (--providers.docker), e na v3 não
+# aceita apontar um serviço para uma URL externa via labels. Por isso este
+# container mínimo (socat) recebe o tráfego do Traefik e o repassa ao nginx do
+# host (:8082, ver deploy/nginx-baependi-api.conf). Mesmo esquema do ADM RHUA.
+# O certificado HTTPS é emitido pelo Let's Encrypt (resolver "leresolver").
+#
+# Subir/atualizar:  docker compose -f deploy/traefik/docker-compose.yml up -d --force-recreate
+name: baependi-traefik
+
+services:
+  baependi-api-route:
+    image: alpine/socat:latest
+    container_name: baependi-api-route
+    command: ["TCP-LISTEN:8082,fork,reuseaddr", "TCP:host.docker.internal:8082"]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - portainer_default
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: portainer_default
+      # HTTPS
+      traefik.http.routers.baependi-api.rule: Host(`baependi.api.edasolutions.com.br`)
+      traefik.http.routers.baependi-api.entrypoints: websecure
+      traefik.http.routers.baependi-api.tls.certresolver: leresolver
+      traefik.http.routers.baependi-api.service: baependi-api
+      traefik.http.services.baependi-api.loadbalancer.server.port: "8082"
+      # HTTP -> HTTPS (middleware definido nas labels do próprio Traefik)
+      traefik.http.routers.baependi-api-http.rule: Host(`baependi.api.edasolutions.com.br`)
+      traefik.http.routers.baependi-api-http.entrypoints: web
+      traefik.http.routers.baependi-api-http.middlewares: redirect-to-https@docker
+      traefik.http.routers.baependi-api-http.service: baependi-api
+
+networks:
+  portainer_default:
+    external: true

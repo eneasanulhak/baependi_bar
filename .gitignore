@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Node / NativeScript
+node_modules/
+platforms/
+hooks/
+dist/
+build/
+*.log
+coverage/
+
+# Assinatura do APK (nunca no repositório)
+*.keystore
+*.jks
+keystore.properties
+
+# Editor / SO
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+.vscode/
+.idea/
+
+# Script de criação do banco (contém senha)
+criar_banco.sql

@@ -1,0 +1,28 @@
+# Serviço systemd da API do Baependi Bar (Gunicorn).
+# Instalação:
+#   sudo cp deploy/baependi-api.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now baependi-api
+# Logs: journalctl -u baependi-api -f
+[Unit]
+Description=Baependi Bar - API Flask (Gunicorn)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/root/baependi_bar/backend
+# 8010 é do ADM RHUA. Um worker com threads (ver gunicorn.conf.py).
+Environment=GUNICORN_BIND=127.0.0.1:8020
+Environment=PYTHONUNBUFFERED=1
+# DATABASE_URL, JWT_SECRET_KEY etc. vêm do .env (carregado por app/config.py).
+ExecStart=/root/baependi_bar/backend/.venv/bin/gunicorn -c gunicorn.conf.py wsgi:app
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

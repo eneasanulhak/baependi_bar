@@ -4,7 +4,7 @@ import { ref } from 'nativescript-vue';
 import { api } from '~/api';
 import { ApiErro } from '~/api/cliente';
 import * as comandasApi from '~/api/comandas';
-import type { AbrirComanda, Comanda, ComandaResumo } from '~/api/tipos';
+import type { AbrirComanda, Comanda, ComandaResumo, PagamentoEntrada } from '~/api/tipos';
 
 export const COMANDA_JA_ABERTA = 'COMANDA_JA_ABERTA';
 export const COMANDA_FECHADA = 'COMANDA_FECHADA';
@@ -104,5 +104,46 @@ export const useComandas = defineStore('comandas', () => {
     return mudar((id) => comandasApi.mudarItem(api, id, produtoId, -1, true));
   }
 
-  return { abertas, atual, carregando, carregarAbertas, carregar, abrir, adicionar, mais, menos, desfazer };
+  /** Troca a comanda da tela pela resposta e invalida respostas de +1/–1 ainda em voo. */
+  function substituir(comanda: Comanda): Comanda {
+    atual.value = comanda;
+    pedidoAplicado = ++pedidoMaisNovo;
+    abertas.value = abertas.value.filter((c) => c.id !== comanda.id || comanda.status === 'aberta');
+    return comanda;
+  }
+
+  /**
+   * Fecha a comanda; a resposta traz o `troco`. Em COMANDA_FECHADA (o outro celular fechou antes)
+   * recarrega para a tela mostrar quem fechou, e repassa o erro.
+   */
+  async function fechar(id: number, pagamentos: PagamentoEntrada[]): Promise<Comanda> {
+    try {
+      return substituir(await comandasApi.fechar(api, id, pagamentos));
+    } catch (erro) {
+      if (erro instanceof ApiErro && erro.codigo === COMANDA_FECHADA) {
+        await carregar(id).catch(() => undefined);
+      }
+      throw erro;
+    }
+  }
+
+  /** Só dono: estorna os pagamentos e volta a comanda para aberta. */
+  async function reabrir(id: number): Promise<Comanda> {
+    return substituir(await comandasApi.reabrir(api, id));
+  }
+
+  return {
+    abertas,
+    atual,
+    carregando,
+    carregarAbertas,
+    carregar,
+    abrir,
+    adicionar,
+    mais,
+    menos,
+    desfazer,
+    fechar,
+    reabrir,
+  };
 });

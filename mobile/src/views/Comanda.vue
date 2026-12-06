@@ -24,6 +24,12 @@
           textWrap="true"
         />
         <Label
+          v-if="textoReaberta"
+          class="linha-detalhe"
+          :text="textoReaberta"
+          textWrap="true"
+        />
+        <Label
           v-if="erro"
           class="mensagem-erro"
           :text="erro"
@@ -85,6 +91,30 @@
                 @tap="mais(item.produto_id)"
               />
             </GridLayout>
+            <template v-if="fechada && comanda?.pagamentos.length">
+              <Label
+                class="titulo-grupo"
+                text="Pagamentos"
+              />
+              <GridLayout
+                v-for="p in comanda.pagamentos"
+                :key="p.forma_pagamento_id"
+                columns="*, auto"
+                class="linha-pagamento"
+              >
+                <Label
+                  col="0"
+                  class="linha-detalhe"
+                  :text="p.valor_entregue ? `${p.forma} (entregue ${formatarReais(p.valor_entregue)})` : p.forma"
+                  textWrap="true"
+                />
+                <Label
+                  col="1"
+                  class="linha-nome"
+                  :text="formatarReais(p.valor)"
+                />
+              </GridLayout>
+            </template>
           </StackLayout>
         </ScrollView>
       </PullToRefresh>
@@ -123,9 +153,21 @@
           col="1"
           class="botao botao-secundario"
           text="Fechar"
-          @tap="fechar"
+          @tap="irParaFechar(comanda.id)"
         />
       </GridLayout>
+      <StackLayout
+        v-else-if="comanda && auth.ehDono"
+        row="3"
+        class="rodape"
+      >
+        <Button
+          class="botao botao-perigo"
+          :text="reabrindo ? 'Reabrindo…' : 'Reabrir comanda'"
+          :isEnabled="!reabrindo"
+          @tap="reabrir"
+        />
+      </StackLayout>
     </GridLayout>
   </Page>
 </template>
@@ -142,14 +184,17 @@ import { ApiErro } from '~/api/cliente';
 import { formatarHora } from '~/domain/datas';
 import { formatarReais } from '~/domain/dinheiro';
 import { formatarTelefone } from '~/domain/telefone';
-import { irParaAdicionarProduto } from '~/navegacao';
+import { irParaAdicionarProduto, irParaFechar } from '~/navegacao';
+import { useAuth } from '~/stores/auth';
 import { useComandas } from '~/stores/comandas';
 
 const props = defineProps<{ comandaId: number }>();
 
 const loja = useComandas();
+const auth = useAuth();
 const erro = ref('');
 const puxando = ref(false);
+const reabrindo = ref(false);
 
 // A loja guarda a comanda da tela; só mostra se for esta (evita piscar a anterior).
 const comanda = computed(() => (loja.atual?.id === props.comandaId ? loja.atual : null));
@@ -158,6 +203,11 @@ const textoFechada = computed(() => {
   const c = comanda.value;
   if (!c?.fechada_em) return 'Comanda fechada';
   return `Fechada às ${formatarHora(c.fechada_em)}${c.fechada_por ? ` por ${c.fechada_por}` : ''}`;
+});
+const textoReaberta = computed(() => {
+  const c = comanda.value;
+  if (!c?.reaberta_em || fechada.value) return '';
+  return `Reaberta às ${formatarHora(c.reaberta_em)}${c.reaberta_por ? ` por ${c.reaberta_por}` : ''}`;
 });
 
 function mostrarErro(e: unknown, padrao: string) {
@@ -200,12 +250,26 @@ async function menos(produtoId: number) {
   }
 }
 
-function fechar() {
-  // A tela de fechamento com as formas de pagamento entra na US2 (T060).
-  Dialogs.alert({
-    title: 'Fechar comanda',
-    message: 'O fechamento com formas de pagamento ainda não está disponível nesta versão.',
-    okButtonText: 'OK',
+/** Só dono (FR-014): estorna os pagamentos e volta a aceitar itens. */
+async function reabrir() {
+  const c = comanda.value;
+  if (!c) return;
+  const ok = await Dialogs.confirm({
+    title: 'Reabrir comanda',
+    message: `Reabrir a comanda de ${c.cliente.nome}? Os pagamentos registrados serão estornados.`,
+    okButtonText: 'Reabrir',
+    cancelButtonText: 'Cancelar',
   });
+  if (!ok) return;
+  reabrindo.value = true;
+  try {
+    await loja.reabrir(c.id);
+    erro.value = '';
+  } catch (e) {
+    mostrarErro(e, 'Não foi possível reabrir a comanda.');
+    await loja.carregar(c.id).catch(() => undefined);
+  } finally {
+    reabrindo.value = false;
+  }
 }
 </script>

@@ -5,7 +5,9 @@ o que serializa toques simultâneos na mesma comanda e fecha a corrida entre lan
 O padrão UPDATE → INSERT → retry nos itens continua como segunda barreira.
 """
 
+from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -14,14 +16,21 @@ from sqlalchemy.orm import selectinload
 from .. import tempo
 from ..erros import (
     CLIENTE_INATIVO,
+    COMANDA_ABERTA,
     COMANDA_FECHADA,
     COMANDA_JA_ABERTA,
+    COMANDA_VAZIA,
+    FORMA_INVALIDA,
+    PAGAMENTO_DIFERENTE_DO_TOTAL,
     PRODUTO_INATIVO,
+    VALOR_INVALIDO,
     ErroNegocio,
     nao_encontrado,
 )
 from ..extensions import db
-from ..models import Cliente, Comanda, EventoItem, ItemComanda, Produto, Usuario
+from ..financeiro import formas_pagamento
+from ..models import Cliente, Comanda, EventoItem, ItemComanda, PagamentoComanda, Produto, Usuario
+from ..schemas.comum import dinheiro_str
 from . import clientes
 
 _DETALHE = (
@@ -30,6 +39,7 @@ _DETALHE = (
     selectinload(Comanda.aberta_por),
     selectinload(Comanda.fechada_por),
     selectinload(Comanda.reaberta_por),
+    selectinload(Comanda.pagamentos).selectinload(PagamentoComanda.forma_pagamento),
 )
 
 
@@ -221,3 +231,126 @@ def decrementar(comanda_id: int, produto_id: int, autor: Usuario, desfazer: bool
     _registrar(comanda.id, produto.id, -1, desfazer, autor)
     db.session.commit()
     return detalhar(comanda_id)
+
+
+# --- fechar e reabrir (US2) ---
+
+
+@dataclass(frozen=True)
+class Pagamento:
+    """Uma parte do fechamento, como chega da API."""
+
+    forma_pagamento_id: int
+    valor: Decimal
+    valor_entregue: Decimal | None = None
+
+
+def fechar(comanda_id: int, pagamentos: list[Pagamento], autor: Usuario) -> Comanda:
+    """Fecha com uma ou mais formas; a soma tem de bater com o total (FR-011 a FR-013).
+
+    O troco sai só da parte em dinheiro (`valor_entregue − valor`) e volta no atributo
+    transitório `comanda.troco`.
+    """
+    comanda = travar(comanda_id)
+    exigir_aberta(comanda)
+    itens = db.session.scalars(select(ItemComanda).where(ItemComanda.comanda_id == comanda.id)).all()
+    if not itens:
+        raise ErroNegocio(COMANDA_VAZIA, "A comanda não tem itens para fechar.")
+    total = sum((item.subtotal for item in itens), Decimal("0.00"))
+
+    troco = Decimal("0.00")
+    com_troco = 0
+    for pagamento in pagamentos:
+        forma = formas_pagamento.obter(pagamento.forma_pagamento_id)
+        formas_pagamento.exigir_ativa(forma)
+        if pagamento.valor_entregue is None:
+            continue
+        if forma.tipo != "dinheiro":
+            raise ErroNegocio(
+                FORMA_INVALIDA,
+                f'Só pagamento em dinheiro tem valor entregue e troco ("{forma.nome}" não é dinheiro).',
+                forma_pagamento_id=forma.id,
+            )
+        if pagamento.valor_entregue < pagamento.valor:
+            raise ErroNegocio(
+                VALOR_INVALIDO,
+                "O valor entregue não pode ser menor que o valor pago em dinheiro.",
+                campos={"valor_entregue": ["Menor que o valor pago."]},
+            )
+        if pagamento.valor_entregue > pagamento.valor:
+            com_troco += 1
+            troco += pagamento.valor_entregue - pagamento.valor
+    if com_troco > 1:
+        raise ErroNegocio(VALOR_INVALIDO, "Só uma parte em dinheiro pode ter troco.")
+
+    pago = sum((p.valor for p in pagamentos), Decimal("0.00"))
+    if pago != total:
+        diferenca = (
+            {"falta": dinheiro_str(total - pago)} if pago < total else {"sobra": dinheiro_str(pago - total)}
+        )
+        texto = (
+            f"faltam R$ {diferenca['falta']}" if "falta" in diferenca else f"sobram R$ {diferenca['sobra']}"
+        )
+        raise ErroNegocio(
+            PAGAMENTO_DIFERENTE_DO_TOTAL,
+            f"A soma dos pagamentos não bate com o total da comanda: {texto}.",
+            total=dinheiro_str(total),
+            soma=dinheiro_str(pago),
+            **diferenca,
+        )
+
+    agora = tempo.agora_utc()
+    dia = tempo.dia_operacional_de(agora)
+    for pagamento in pagamentos:
+        db.session.add(
+            PagamentoComanda(
+                comanda_id=comanda.id,
+                forma_pagamento_id=pagamento.forma_pagamento_id,
+                valor=pagamento.valor,
+                valor_entregue=pagamento.valor_entregue,
+                dia_operacional=dia,
+                registrado_por_id=autor.id,
+            )
+        )
+    comanda.status = "fechada"
+    comanda.cliente_aberta_id = None
+    comanda.fechada_por_id = autor.id
+    comanda.fechada_em = agora
+    comanda.dia_operacional = dia
+    db.session.commit()
+
+    fechada = detalhar(comanda.id)
+    fechada.troco = troco  # type: ignore[attr-defined]
+    return fechada
+
+
+def reabrir(comanda_id: int, autor: Usuario) -> Comanda:
+    """Só o dono (a rota confere). Estorna os pagamentos em vez de apagá-los (FR-014, R8).
+
+    A checagem FIADO_JA_PAGO entra na US4.
+    """
+    comanda = travar(comanda_id)
+    if comanda.status == "aberta":
+        raise ErroNegocio(COMANDA_ABERTA, "Esta comanda já está aberta.", comanda_id=comanda.id)
+    existente = _comanda_aberta_de(comanda.cliente_id)
+    if existente is not None:
+        raise _ja_aberta(existente)
+
+    agora = tempo.agora_utc()
+    for pagamento in comanda.pagamentos_ativos:
+        pagamento.estornado_em = agora
+        pagamento.estornado_por_id = autor.id
+    comanda.status = "aberta"
+    comanda.cliente_aberta_id = comanda.cliente_id
+    comanda.reaberta_por_id = autor.id
+    comanda.reaberta_em = agora
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # O cliente abriu outra comanda no mesmo instante: o UNIQUE barrou (R2).
+        db.session.rollback()
+        existente = _comanda_aberta_de(comanda.cliente_id)
+        if existente is None:
+            raise
+        raise _ja_aberta(existente) from None
+    return detalhar(comanda.id)

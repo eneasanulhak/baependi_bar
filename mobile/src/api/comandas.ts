@@ -1,5 +1,5 @@
 import type { ApiCliente } from './cliente';
-import type { AbrirComanda, Comanda, ComandaResumo } from './tipos';
+import type { AbrirComanda, Comanda, ComandaResumo, PagamentoEntrada } from './tipos';
 
 export function listarAbertas(api: ApiCliente): Promise<ComandaResumo[]> {
   return api.get<ComandaResumo[]>('/comandas?status=aberta');
@@ -28,4 +28,17 @@ export function mudarItem(
   desfazer = false,
 ): Promise<Comanda> {
   return api.patch<Comanda>(`/comandas/${id}/itens/${produtoId}`, desfazer ? { delta, desfazer } : { delta });
+}
+
+/**
+ * Fecha com uma ou mais formas; a resposta traz `troco`. 422 PAGAMENTO_DIFERENTE_DO_TOTAL traz
+ * `total`, `soma` e `falta` ou `sobra` nos extras.
+ */
+export function fechar(api: ApiCliente, id: number, pagamentos: PagamentoEntrada[]): Promise<Comanda> {
+  return api.post<Comanda>(`/comandas/${id}/fechar`, { pagamentos });
+}
+
+/** Só dono: estorna os pagamentos e reabre. 409 COMANDA_JA_ABERTA se o cliente já abriu outra. */
+export function reabrir(api: ApiCliente, id: number): Promise<Comanda> {
+  return api.post<Comanda>(`/comandas/${id}/reabrir`);
 }

@@ -124,20 +124,20 @@ description: "Task list for App de Comandas — Bar Baependi"
 
 ### Tests for User Story 2
 
-- [ ] T051 [P] [US2] Testes de fechamento: pagamento dividido, `PAGAMENTO_DIFERENTE_DO_TOTAL` com `falta`/`sobra`, `COMANDA_VAZIA`, troco só em dinheiro (`FORMA_INVALIDA` fora dele), `FORMA_INATIVA`, item após fechar → `COMANDA_FECHADA`, fechar duas vezes, `dia_operacional` gravado em `backend/tests/api/test_fechamento.py`
-- [ ] T052 [P] [US2] Testes de reabertura: dono reabre, pagamentos estornados somem da resposta, registro de quem e quando, atendente → `SEM_PERMISSAO`, `COMANDA_ABERTA` ao reabrir aberta, e o cliente não pode ter outra comanda aberta ao reabrir (`COMANDA_JA_ABERTA`) em `backend/tests/api/test_reabertura.py`
-- [ ] T053 [P] [US2] Testes do cadastro de formas: carga inicial, criar "Voucher" (`tipo = outro`), renomear Dinheiro, `FORMA_ESPECIAL` ao desativar Dinheiro/Fiado, `NOME_DUPLICADO` sem diferenciar acentos, inativa fora de `?ativas=1` e presente em pagamento antigo, atendente → 403 em POST/PATCH em `backend/tests/api/test_formas_pagamento.py`
+- [X] T051 [P] [US2] Testes de fechamento: pagamento dividido, `PAGAMENTO_DIFERENTE_DO_TOTAL` com `falta`/`sobra`, `COMANDA_VAZIA`, troco só em dinheiro (`FORMA_INVALIDA` fora dele), `FORMA_INATIVA`, item após fechar → `COMANDA_FECHADA`, fechar duas vezes, `dia_operacional` gravado em `backend/tests/api/test_fechamento.py`
+- [X] T052 [P] [US2] Testes de reabertura: dono reabre, pagamentos estornados somem da resposta, registro de quem e quando, atendente → `SEM_PERMISSAO`, `COMANDA_ABERTA` ao reabrir aberta, e o cliente não pode ter outra comanda aberta ao reabrir (`COMANDA_JA_ABERTA`) em `backend/tests/api/test_reabertura.py`
+- [X] T053 [P] [US2] Testes do cadastro de formas: carga inicial, criar "Voucher" (`tipo = outro`), renomear Dinheiro, `FORMA_ESPECIAL` ao desativar Dinheiro/Fiado, `NOME_DUPLICADO` sem diferenciar acentos, inativa fora de `?ativas=1` e presente em pagamento antigo, atendente → 403 em POST/PATCH em `backend/tests/api/test_formas_pagamento.py`
 
 ### Implementation for User Story 2
 
-- [ ] T054 [P] [US2] Criar `FormaPagamento` e `PagamentoComanda` em `backend/app/models/financeiro.py` (data-model.md: `forma_pagamento.nome`, `forma_pagamento.tipo`, `forma_pagamento.tipo_especial`, `forma_pagamento.ordem`, `forma_pagamento.ativo`; `pagamento_comanda.comanda_id`, `pagamento_comanda.forma_pagamento_id`, `pagamento_comanda.valor`, `pagamento_comanda.valor_entregue`, `pagamento_comanda.dia_operacional`, `pagamento_comanda.registrado_por_id`, `pagamento_comanda.estornado_em`, `pagamento_comanda.estornado_por_id`)
-- [ ] T055 [US2] Gerar e revisar a migration de `forma_pagamento` e `pagamento_comanda`, incluindo a carga inicial das cinco formas como migration de dados, em `backend/migrations/versions/`
-- [ ] T056 [P] [US2] Implementar `backend/app/financeiro/formas_pagamento.py` (listar, criar, alterar, regra de especiais e de nome único), adaptado de `rhua_bar/backend/app/cadastros.py` (research.md D1, R10)
-- [ ] T057 [US2] Implementar `fechar(comanda_id, pagamentos, usuario)` e `reabrir(comanda_id, usuario)` em `backend/app/services/comandas.py`, com lock da comanda, estorno em vez de exclusão e retorno do `troco` (research.md R8; a checagem `FIADO_JA_PAGO` entra na US4)
-- [ ] T058 [US2] Criar `backend/app/schemas/financeiro.py` (`Forma`, entrada de pagamentos) e blueprints `backend/app/api/formas_pagamento.py` e as rotas `POST /comandas/<id>/fechar` e `POST /comandas/<id>/reabrir` (`@requer_papel("dono")`) em `backend/app/api/comandas.py`
-- [ ] T059 [P] [US2] Criar `mobile/src/api/formasPagamento.ts` e as funções `fechar`/`reabrir` em `mobile/src/api/comandas.ts`
-- [ ] T060 [US2] Criar `mobile/src/views/Fechar.vue`: total, botões das formas ativas, divisão em várias formas com "falta R$ X" em tempo real (via `domain/dinheiro.ts`), campo "valor entregue" e troco para dinheiro, mensagem de `PAGAMENTO_DIFERENTE_DO_TOTAL`
-- [ ] T061 [US2] Adicionar "Reabrir" na `mobile/src/views/Comanda.vue` para comanda fechada, visível só quando `ehDono`
+- [X] T054 [P] [US2] Criar `FormaPagamento` e `PagamentoComanda` em `backend/app/models/financeiro.py` (data-model.md: `forma_pagamento.nome`, `forma_pagamento.tipo`, `forma_pagamento.tipo_especial`, `forma_pagamento.ordem`, `forma_pagamento.ativo`; `pagamento_comanda.comanda_id`, `pagamento_comanda.forma_pagamento_id`, `pagamento_comanda.valor`, `pagamento_comanda.valor_entregue`, `pagamento_comanda.dia_operacional`, `pagamento_comanda.registrado_por_id`, `pagamento_comanda.estornado_em`, `pagamento_comanda.estornado_por_id`)
+- [X] T055 [US2] Gerar e revisar a migration de `forma_pagamento` e `pagamento_comanda`, incluindo a carga inicial das cinco formas como migration de dados, em `backend/migrations/versions/`
+- [X] T056 [P] [US2] Implementar `backend/app/financeiro/formas_pagamento.py` (listar, criar, alterar, regra de especiais e de nome único), adaptado de `rhua_bar/backend/app/cadastros.py` (research.md D1, R10)
+- [X] T057 [US2] Implementar `fechar(comanda_id, pagamentos, usuario)` e `reabrir(comanda_id, usuario)` em `backend/app/services/comandas.py`, com lock da comanda, estorno em vez de exclusão e retorno do `troco` (research.md R8; a checagem `FIADO_JA_PAGO` entra na US4)
+- [X] T058 [US2] Criar `backend/app/schemas/financeiro.py` (`Forma`, entrada de pagamentos) e blueprints `backend/app/api/formas_pagamento.py` e as rotas `POST /comandas/<id>/fechar` e `POST /comandas/<id>/reabrir` (`@requer_papel("dono")`) em `backend/app/api/comandas.py`
+- [X] T059 [P] [US2] Criar `mobile/src/api/formasPagamento.ts` e as funções `fechar`/`reabrir` em `mobile/src/api/comandas.ts`
+- [X] T060 [US2] Criar `mobile/src/views/Fechar.vue`: total, botões das formas ativas, divisão em várias formas com "falta R$ X" em tempo real (via `domain/dinheiro.ts`), campo "valor entregue" e troco para dinheiro, mensagem de `PAGAMENTO_DIFERENTE_DO_TOTAL`
+- [X] T061 [US2] Adicionar "Reabrir" na `mobile/src/views/Comanda.vue` para comanda fechada, visível só quando `ehDono`
 
 **Checkpoint**: US1 + US2 = MVP operacional do balcão
 

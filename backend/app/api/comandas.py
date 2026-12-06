@@ -3,7 +3,7 @@ from flask_jwt_extended import current_user
 
 from .. import tempo
 from ..erros import SEM_PERMISSAO, ErroNegocio
-from ..permissoes import TODOS, requer_papel
+from ..permissoes import SO_DONO, TODOS, requer_papel
 from ..schemas.comandas import (
     AbrirComandaSchema,
     AdicionarItemSchema,
@@ -13,6 +13,7 @@ from ..schemas.comandas import (
     ListarComandasSchema,
 )
 from ..schemas.comum import carregar
+from ..schemas.financeiro import FecharComandaSchema
 from ..services import comandas
 
 bp = Blueprint("comandas", __name__, url_prefix="/api/comandas")
@@ -61,3 +62,17 @@ def mudar_item(comanda_id: int, produto_id: int):
     else:
         comanda = comandas.decrementar(comanda_id, produto_id, current_user, desfazer=dados["desfazer"])
     return ComandaSchema().dump(comanda)
+
+
+@bp.post("/<int:comanda_id>/fechar")
+@requer_papel(*TODOS)
+def fechar(comanda_id: int):
+    dados = carregar(FecharComandaSchema(), request.get_json(silent=True))
+    pagamentos = [comandas.Pagamento(**p) for p in dados["pagamentos"]]
+    return ComandaSchema().dump(comandas.fechar(comanda_id, pagamentos, current_user))
+
+
+@bp.post("/<int:comanda_id>/reabrir")
+@requer_papel(*SO_DONO)
+def reabrir(comanda_id: int):
+    return ComandaSchema().dump(comandas.reabrir(comanda_id, current_user))

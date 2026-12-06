@@ -7,6 +7,7 @@ import AdicionarProduto from './views/AdicionarProduto.vue';
 import Comanda from './views/Comanda.vue';
 import Comandas from './views/Comandas.vue';
 import Configuracoes from './views/Configuracoes.vue';
+import Fechar from './views/Fechar.vue';
 import Login from './views/Login.vue';
 import NovaComanda from './views/NovaComanda.vue';
 
@@ -35,6 +36,10 @@ export function irParaComanda(comandaId: number): void {
 
 export function irParaAdicionarProduto(comandaId: number): void {
   $navigateTo(AdicionarProduto, { props: { comandaId } });
+}
+
+export function irParaFechar(comandaId: number): void {
+  $navigateTo(Fechar, { props: { comandaId } });
 }
 
 export function voltar(): void {

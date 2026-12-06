@@ -2,7 +2,18 @@
 
 from .cliente import Cliente
 from .comanda import Comanda, EventoItem, ItemComanda
+from .financeiro import FormaPagamento, PagamentoComanda
 from .produto import Produto
 from .usuario import TokenRevogado, Usuario
 
-__all__ = ["Cliente", "Comanda", "EventoItem", "ItemComanda", "Produto", "TokenRevogado", "Usuario"]
+__all__ = [
+    "Cliente",
+    "Comanda",
+    "EventoItem",
+    "FormaPagamento",
+    "ItemComanda",
+    "PagamentoComanda",
+    "Produto",
+    "TokenRevogado",
+    "Usuario",
+]

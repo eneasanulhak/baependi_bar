@@ -4,6 +4,7 @@ import { ArmazenamentoMemoria, CHAVES } from '../src/api/armazenamento';
 import { ApiCliente, ApiErro, type FuncaoFetch } from '../src/api/cliente';
 import * as clientes from '../src/api/clientes';
 import * as comandas from '../src/api/comandas';
+import * as formas from '../src/api/formasPagamento';
 import * as produtos from '../src/api/produtos';
 
 type Chamada = { url: string; method: string; body?: string };
@@ -87,5 +88,40 @@ describe('api de comandas', () => {
     expect(erro).toBeInstanceOf(ApiErro);
     expect(erro.codigo).toBe('COMANDA_JA_ABERTA');
     expect(erro.extras.comanda_id).toBe(9);
+  });
+});
+
+describe('api do fechamento (US2)', () => {
+  it('fecha, reabre e mexe nas formas pelas rotas do contrato', async () => {
+    proxima.corpo = {};
+    await comandas.fechar(api, 42, [
+      { forma_pagamento_id: 2, valor: '30.00' },
+      { forma_pagamento_id: 1, valor: '20.00', valor_entregue: '50.00' },
+    ]);
+    await comandas.reabrir(api, 42);
+    await formas.listar(api);
+    await formas.listar(api, false);
+    await formas.criar(api, 'Voucher');
+    await formas.alterar(api, 6, { ativo: false });
+
+    expect(chamadas.map((c) => `${c.method} ${c.url.replace(base, '')} ${c.body ?? ''}`)).toEqual([
+      'POST /comandas/42/fechar {"pagamentos":[{"forma_pagamento_id":2,"valor":"30.00"},'
+        + '{"forma_pagamento_id":1,"valor":"20.00","valor_entregue":"50.00"}]}',
+      'POST /comandas/42/reabrir ',
+      'GET /formas-pagamento?ativas=1 ',
+      'GET /formas-pagamento ',
+      'POST /formas-pagamento {"nome":"Voucher"}',
+      'PATCH /formas-pagamento/6 {"ativo":false}',
+    ]);
+  });
+
+  it('PAGAMENTO_DIFERENTE_DO_TOTAL chega com falta nos extras', async () => {
+    proxima = {
+      status: 422,
+      corpo: { erro: 'faltam', codigo: 'PAGAMENTO_DIFERENTE_DO_TOTAL', total: '48.00', soma: '40.00', falta: '8.00' },
+    };
+    const erro = await comandas.fechar(api, 42, [{ forma_pagamento_id: 2, valor: '40.00' }]).catch((e) => e);
+    expect(erro.codigo).toBe('PAGAMENTO_DIFERENTE_DO_TOTAL');
+    expect(erro.extras).toMatchObject({ total: '48.00', soma: '40.00', falta: '8.00' });
   });
 });

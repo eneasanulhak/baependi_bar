@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, Enum, ForeignKey, SmallInteger, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -9,6 +10,9 @@ from .base import CriadoEmMixin, Dinheiro, TimestampMixin, UTCDateTime, _agora
 from .cliente import Cliente
 from .produto import Produto
 from .usuario import Usuario
+
+if TYPE_CHECKING:
+    from .financeiro import PagamentoComanda
 
 STATUS_COMANDA = ("aberta", "fechada")
 
@@ -37,10 +41,18 @@ class Comanda(TimestampMixin, db.Model):
     itens: Mapped[list["ItemComanda"]] = relationship(
         back_populates="comanda", order_by="ItemComanda.id", passive_deletes=True
     )
+    # Todos os pagamentos, inclusive estornados; a API mostra só os ativos.
+    pagamentos: Mapped[list["PagamentoComanda"]] = relationship(
+        back_populates="comanda", order_by="PagamentoComanda.id"
+    )
 
     @property
     def total(self) -> Decimal:
         return sum((item.subtotal for item in self.itens), Decimal("0.00"))
+
+    @property
+    def pagamentos_ativos(self) -> list["PagamentoComanda"]:
+        return [p for p in self.pagamentos if p.estornado_em is None]
 
 
 class ItemComanda(TimestampMixin, db.Model):

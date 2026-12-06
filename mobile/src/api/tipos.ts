@@ -63,7 +63,7 @@ export interface ItemComanda {
 export interface PagamentoComanda {
   forma_pagamento_id: number;
   forma: string;
-  tipo: 'dinheiro' | 'fiado' | 'outro';
+  tipo: TipoForma;
   valor: string;
   valor_entregue: string | null;
 }
@@ -89,3 +89,23 @@ export interface Comanda {
 export type AbrirComanda =
   | { cliente_id: number }
   | { cliente_nome: string; cliente_telefone?: string | null };
+
+// --- US2: formas de pagamento e fechamento ---
+
+/** O comportamento (troco, caixa, saldo devedor) vem do tipo, nunca do nome. */
+export type TipoForma = 'dinheiro' | 'fiado' | 'outro';
+
+export interface Forma {
+  id: number;
+  nome: string;
+  tipo: TipoForma;
+  ordem: number;
+  ativo: boolean;
+}
+
+/** Uma parte do fechamento; `valor_entregue` só em dinheiro. */
+export interface PagamentoEntrada {
+  forma_pagamento_id: number;
+  valor: string;
+  valor_entregue?: string;
+}

@@ -38,9 +38,12 @@ def register_cli(app: Flask) -> None:
     @click.option("--atendente/--sem-atendente", default=True, help="Cria também um atendente de exemplo.")
     @click.option("--usuario-atendente", default="atendente", show_default=True)
     def seed(atendente: bool, usuario_atendente: str) -> None:
-        """Produtos de exemplo por categoria e um atendente de exemplo. Pode rodar mais de uma vez."""
+        """Formas iniciais, produtos de exemplo e um atendente de exemplo. Pode rodar mais de uma vez."""
+        from .financeiro import formas_pagamento
         from .services import usuarios
 
+        formas = formas_pagamento.garantir_formas_iniciais()
+        click.echo(f"{formas} forma(s) de pagamento inicial(is) criada(s).")
         criados = _criar_produtos_exemplo()
         click.echo(f"{criados} produto(s) de exemplo criado(s).")
         if not atendente:

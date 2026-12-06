@@ -152,3 +152,15 @@ def criar_produto(app: Flask) -> Callable[..., object]:
         return produto
 
     return _criar
+
+
+# --- fábricas da US2 (formas de pagamento) ---
+
+
+@pytest.fixture
+def formas(app: Flask) -> dict[str, object]:
+    """Carga inicial das formas; chave = nome em minúsculas sem acento ("dinheiro", "cartao de debito")."""
+    from app.financeiro import formas_pagamento
+
+    formas_pagamento.garantir_formas_iniciais()
+    return {forma.nome_busca: forma for forma in formas_pagamento.listar()}

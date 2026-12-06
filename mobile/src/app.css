@@ -281,3 +281,41 @@ ActionBar {
 .rodape .botao {
   margin: 8 4 0 4;
 }
+
+/* --- US2: fechamento --- */
+
+.fechar-falta,
+.fechar-sobra,
+.fechar-ok,
+.fechar-troco {
+  font-size: 20;
+  font-weight: bold;
+  margin-top: 4;
+}
+
+.fechar-falta {
+  color: #8a5a00;
+}
+
+.fechar-sobra {
+  color: #b3261e;
+}
+
+.fechar-ok {
+  color: #1f6f3a;
+}
+
+.fechar-troco {
+  color: #1f2a44;
+  font-size: 24;
+}
+
+.fechar-parte {
+  padding: 8;
+  border-bottom-width: 1;
+  border-color: #cccccc;
+}
+
+.linha-pagamento {
+  padding: 4 8;
+}

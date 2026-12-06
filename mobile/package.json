@@ -12,6 +12,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@nativescript/android": "9.1.3",
+    "@nativescript/preview-cli": "1.0.15",
     "@nativescript/tailwind": "^4.0.0",
     "@nativescript/types": "~9.0.0",
     "@nativescript/webpack": "~5.0.31",
